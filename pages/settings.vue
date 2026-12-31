@@ -162,6 +162,13 @@
     <!-- Android Auto settings -->
     <template v-if="!isiOS">
       <p class="uppercase text-xs font-semibold text-fg-muted mb-2 mt-10">{{ $strings.HeaderAndroidAutoSettings }}</p>
+      <div class="flex items-center py-3">
+        <div class="w-10 flex justify-center" @click="toggleAndroidAutoShowChapterProgress">
+          <ui-toggle-switch v-model="settings.androidAutoShowChapterProgress" @input="saveSettings" />
+        </div>
+        <p class="pl-4">{{ $strings.LabelAndroidAutoShowChapterProgress }}</p>
+        <span class="material-symbols text-xl ml-2" @click.stop="showInfo('androidAutoShowChapterProgress')">info</span>
+      </div>
       <div class="py-3 flex items-center">
         <p class="pr-4 w-36">{{ $strings.LabelAndroidAutoBrowseLimitForGrouping }}</p>
         <ui-text-input type="number" v-model="settings.androidAutoBrowseLimitForGrouping" style="width: 145px; max-width: 145px" @input="androidAutoBrowseLimitForGroupingUpdated" />
@@ -223,7 +230,8 @@ export default {
         downloadUsingCellular: 'ALWAYS',
         streamingUsingCellular: 'ALWAYS',
         androidAutoBrowseLimitForGrouping: 100,
-        androidAutoBrowseSeriesSequenceOrder: 'ASC'
+        androidAutoBrowseSeriesSequenceOrder: 'ASC',
+        androidAutoShowChapterProgress: false
       },
       theme: 'dark',
       lockCurrentOrientation: false,
@@ -259,6 +267,10 @@ export default {
         androidAutoBrowseLimitForGrouping: {
           name: this.$strings.LabelAndroidAutoBrowseLimitForGrouping,
           message: this.$strings.LabelAndroidAutoBrowseLimitForGroupingHelp
+        },
+        androidAutoShowChapterProgress: {
+          name: this.$strings.LabelAndroidAutoShowChapterProgress,
+          message: this.$strings.LabelAndroidAutoShowChapterProgressHelp
         }
       },
       hapticFeedbackItems: [
@@ -611,6 +623,10 @@ export default {
       this.settings.allowSeekingOnMediaControls = !this.settings.allowSeekingOnMediaControls
       this.saveSettings()
     },
+    toggleAndroidAutoShowChapterProgress() {
+      this.settings.androidAutoShowChapterProgress = !this.settings.androidAutoShowChapterProgress
+      this.saveSettings()
+    },
     getCurrentOrientation() {
       const orientation = window.screen?.orientation || {}
       const type = orientation.type || ''
@@ -671,6 +687,7 @@ export default {
 
       this.settings.androidAutoBrowseLimitForGrouping = deviceSettings.androidAutoBrowseLimitForGrouping
       this.settings.androidAutoBrowseSeriesSequenceOrder = deviceSettings.androidAutoBrowseSeriesSequenceOrder || 'ASC'
+      this.settings.androidAutoShowChapterProgress = !!deviceSettings.androidAutoShowChapterProgress
     },
     async init() {
       this.loading = true

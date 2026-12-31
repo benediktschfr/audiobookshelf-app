@@ -104,6 +104,8 @@
   "LabelAndroidAutoBrowseLimitForGrouping": "Alphabetical drawdown limit",
   "LabelAndroidAutoBrowseLimitForGroupingHelp": "Don't use alphabetical drawdown when there is less than this amount of items to show",
   "LabelAndroidAutoBrowseSeriesSequenceOrder": "Series books order",
+  "LabelAndroidAutoShowChapterProgress": "Show chapter progress in media controls",
+  "LabelAndroidAutoShowChapterProgressHelp": "The timeline shows the current chapter, and the progress in the whole book is shown as a percentage. Also applies to the media notification and lock screen. When disabled, the timeline shows the whole book.",
   "LabelAskConfirmation": "Ask for confirmation",
   "LabelAuthor": "Author",
   "LabelAuthorFirstLast": "Author (First Last)",

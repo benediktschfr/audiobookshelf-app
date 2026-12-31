@@ -36,12 +36,16 @@ class PlayerListener(var playerNotificationService:PlayerNotificationService) : 
     } else {
       Log.d(tag, "onPositionDiscontinuity: oldPosition=${oldPosition.positionMs}/${oldPosition.mediaItemIndex}, newPosition=${newPosition.positionMs}/${newPosition.mediaItemIndex}, isPlaying=${playerNotificationService.currentPlayer.isPlaying}, reason=$reason")
     }
+    playerNotificationService.refreshMediaSessionIfChapterChanged()
   }
 
   override fun onIsPlayingChanged(isPlaying: Boolean) {
     Log.d(tag, "onIsPlayingChanged to $isPlaying | ${playerNotificationService.getMediaPlayer()} | playbackState=${playerNotificationService.currentPlayer.playbackState}")
 
     val player = playerNotificationService.currentPlayer
+
+    // Must run before the early returns below, the ticker stops itself while buffering
+    playerNotificationService.updateMediaSessionChapterTicker()
 
     // Goal of these 2 if statements and the lazyIsPlaying is to ignore this event when it is triggered by a seek
     //  When a seek occurs the player is paused and buffering, then plays again right afterwards.

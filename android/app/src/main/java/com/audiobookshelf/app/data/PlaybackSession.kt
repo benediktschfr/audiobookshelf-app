@@ -114,6 +114,15 @@ class PlaybackSession(
     return chapters.find { time >= it.startMs && it.endMs > time }
   }
 
+  /** Chapter for time, falls back to the audio file for multi-file items without chapters */
+  @JsonIgnore
+  fun getDisplayChapterForTime(time: Long): BookChapter? {
+    if (chapters.isNotEmpty() || audioTracks.size <= 1) return getChapterForTime(time)
+    return audioTracks
+            .find { time >= it.startOffsetMs && it.endOffsetMs > time }
+            ?.getBookChapter()
+  }
+
   @JsonIgnore
   fun getCurrentTrackEndTime(): Long {
     val currentTrack = audioTracks[this.getCurrentTrackIndex()]
@@ -212,23 +221,37 @@ class PlaybackSession(
 
   /**
    * Builds the current session metadata, including the cover art bitmap if it has already been resolved.
+   *
+   * With a chapter the title and duration are those of the chapter, and the subtitle shows the
+   * progress in the whole book. Otherwise the metadata describes the whole book.
    */
   @JsonIgnore
-  fun getMediaMetadataCompat(ctx: Context): MediaMetadataCompat {
+  fun getMediaMetadataCompat(
+          ctx: Context,
+          chapter: BookChapter?,
+          currentTimeMs: Long
+  ): MediaMetadataCompat {
     val coverUri = getCoverUri(ctx)
+
+    val title = chapter?.title?.takeIf { it.isNotBlank() } ?: displayTitle
+    val subtitle =
+            if (chapter == null) displayAuthor
+            else "${getProgressPercent(currentTimeMs)}% • ${displayTitle ?: ""}"
+    val album = if (chapter == null) displayAuthor else displayTitle
+    val durationMs = if (chapter == null) totalDurationMs else chapter.endMs - chapter.startMs
 
     val metadataBuilder =
             MediaMetadataCompat.Builder()
-                    .putString(MediaMetadataCompat.METADATA_KEY_TITLE, displayTitle)
-                    .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, displayTitle)
-                    .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, displayAuthor)
+                    .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
+                    .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, title)
+                    .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, subtitle)
                     .putString(MediaMetadataCompat.METADATA_KEY_AUTHOR, displayAuthor)
                     .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, displayAuthor)
-                    .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, displayAuthor)
+                    .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, album)
                     .putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ARTIST, displayAuthor)
                     .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_DESCRIPTION, displayAuthor)
                     .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, id)
-                      .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, totalDurationMs)
+                      .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, durationMs)
                     .putString(
                             MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON_URI,
                             coverUri.toString()
@@ -245,6 +268,14 @@ class PlaybackSession(
     }
 
     return metadataBuilder.build()
+  }
+
+  /** Progress in the whole book in full percent */
+  @JsonIgnore
+  fun getProgressPercent(timeMs: Long): Long {
+    val durationMs = totalDurationMs
+    if (durationMs <= 0L) return 0L
+    return (timeMs * 100L / durationMs).coerceIn(0L, 100L)
   }
 
   /**

@@ -99,6 +99,20 @@ class PlayerNotificationService : MediaBrowserServiceCompat() {
 
   private lateinit var ctx: Context
   private lateinit var mediaSessionConnector: MediaSessionConnector
+  private var mediaSessionPlayer: MediaSessionPlayer? = null
+
+  // Chapter start and book percentage last shown in the media session, null when showing the book
+  private var mediaSessionChapterKey: Pair<Long, Long>? = null
+  private val mediaSessionHandler = Handler(Looper.getMainLooper())
+  // The player has no event for chapter changes within a file, so check while playing
+  private val mediaSessionChapterTicker =
+          object : Runnable {
+            override fun run() {
+              if (!shouldTrackMediaSessionChapter()) return
+              refreshMediaSessionIfChapterChanged()
+              mediaSessionHandler.postDelayed(this, 1000L)
+            }
+          }
   private lateinit var playerNotificationManager: PlayerNotificationManager
   lateinit var mediaSession: MediaSessionCompat
   private var remoteVolumeProvider: VolumeProviderCompat? = null
@@ -201,6 +215,7 @@ class PlayerNotificationService : MediaBrowserServiceCompat() {
     isClosed = true
     DeviceManager.widgetUpdater?.onPlayerChanged(this)
 
+    mediaSessionHandler.removeCallbacks(mediaSessionChapterTicker)
     playerNotificationManager.setPlayer(null)
     mPlayer.release()
     castPlayer?.release()
@@ -308,7 +323,11 @@ class PlayerNotificationService : MediaBrowserServiceCompat() {
     // player's own state on media item transitions/timeline changes, dropping the cover art
     // bitmap that PlaybackSession.resolveCoverBitmapAsync resolves separately.
     mediaSessionConnector.setMediaMetadataProvider { _ ->
-      currentPlaybackSession?.getMediaMetadataCompat(ctx) ?: MediaMetadataCompat.Builder().build()
+      val chapter = mediaSessionPlayer?.getDisplayChapter()
+      val currentTimeMs = mediaSessionPlayer?.getAbsolutePosition() ?: 0L
+      mediaSessionChapterKey = getMediaSessionChapterKey(chapter, currentTimeMs)
+      currentPlaybackSession?.getMediaMetadataCompat(ctx, chapter, currentTimeMs)
+              ?: MediaMetadataCompat.Builder().build()
     }
     val queueNavigator: TimelineQueueNavigator =
             object : TimelineQueueNavigator(mediaSession) {
@@ -414,7 +433,57 @@ class PlayerNotificationService : MediaBrowserServiceCompat() {
     // attach player to playerNotificationManager
     playerNotificationManager.setPlayer(mPlayer)
 
-    mediaSessionConnector.setPlayer(mPlayer)
+    setMediaSessionPlayer(mPlayer)
+  }
+
+  private fun setMediaSessionPlayer(player: Player?) {
+    mediaSessionPlayer = player?.let { MediaSessionPlayer(it, this) }
+    mediaSessionConnector.setPlayer(mediaSessionPlayer)
+  }
+
+  /** Chapter to show in the media session, null when the whole book should be shown */
+  fun getMediaSessionChapter(time: Long): BookChapter? {
+    if (!deviceSettings.androidAutoShowChapterProgress) return null
+    return currentPlaybackSession?.getDisplayChapterForTime(time)
+  }
+
+  private fun getMediaSessionChapterKey(chapter: BookChapter?, time: Long): Pair<Long, Long>? {
+    return chapter?.let {
+      Pair(it.startMs, currentPlaybackSession?.getProgressPercent(time) ?: 0L)
+    }
+  }
+
+  private fun shouldTrackMediaSessionChapter(): Boolean {
+    return deviceSettings.androidAutoShowChapterProgress &&
+            currentPlaybackSession != null &&
+            currentPlayer.isPlaying
+  }
+
+  fun updateMediaSessionChapterTicker() {
+    mediaSessionHandler.removeCallbacks(mediaSessionChapterTicker)
+    if (shouldTrackMediaSessionChapter()) mediaSessionHandler.post(mediaSessionChapterTicker)
+  }
+
+  fun refreshMediaSessionIfChapterChanged() {
+    val player = mediaSessionPlayer ?: return
+    val key = getMediaSessionChapterKey(player.getDisplayChapter(), player.getAbsolutePosition())
+    if (key != mediaSessionChapterKey) refreshMediaSession()
+  }
+
+  fun refreshMediaSession() {
+    mediaSessionConnector.invalidateMediaSessionPlaybackState()
+    mediaSessionConnector.invalidateMediaSessionMetadata()
+    playerNotificationManager.invalidate()
+  }
+
+  /** Seek to a position on the media session timeline (relative to the chapter or book shown) */
+  fun seekFromMediaSession(position: Long) {
+    val chapter = mediaSessionPlayer?.getDisplayChapter()
+    if (chapter == null) {
+      seekPlayer(position)
+    } else {
+      seekPlayer((chapter.startMs + position).coerceIn(chapter.startMs, chapter.endMs - 1))
+    }
   }
 
   /*
@@ -463,7 +532,7 @@ class PlayerNotificationService : MediaBrowserServiceCompat() {
 
     if (playbackSession.mediaPlayer == PLAYER_CAST) {
       // If cast-player is the first player to be used
-      mediaSessionConnector.setPlayer(castPlayer)
+      setMediaSessionPlayer(castPlayer)
       playerNotificationManager.setPlayer(castPlayer)
     }
 
@@ -730,13 +799,13 @@ class PlayerNotificationService : MediaBrowserServiceCompat() {
     currentPlayer =
             if (useCastPlayer) {
               Log.d(tag, "switchToPlayer: Using Cast Player " + castPlayer?.deviceInfo)
-              mediaSessionConnector.setPlayer(castPlayer)
+              setMediaSessionPlayer(castPlayer)
               playerNotificationManager.setPlayer(castPlayer)
               setMediaSessionToCastVolume()
               castPlayer as CastPlayer
             } else {
               Log.d(tag, "switchToPlayer: Using ExoPlayer")
-              mediaSessionConnector.setPlayer(mPlayer)
+              setMediaSessionPlayer(mPlayer)
               playerNotificationManager.setPlayer(mPlayer)
               setMediaSessionToLocalVolume()
               mPlayer

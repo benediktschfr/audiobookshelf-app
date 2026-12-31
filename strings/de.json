@@ -104,6 +104,8 @@
   "LabelAndroidAutoBrowseLimitForGrouping": "Alphabetisches Drawdown-Limit",
   "LabelAndroidAutoBrowseLimitForGroupingHelp": "Verwenden Sie keine alphabetische Auflistung, wenn weniger als diese Anzahl von Artikeln angezeigt werden soll",
   "LabelAndroidAutoBrowseSeriesSequenceOrder": "Reihenfolge der Bücher der Serie",
+  "LabelAndroidAutoShowChapterProgress": "Kapitelfortschritt in der Mediensteuerung anzeigen",
+  "LabelAndroidAutoShowChapterProgressHelp": "Die Zeitleiste zeigt das aktuelle Kapitel, der Fortschritt im gesamten Buch erscheint als Prozentwert. Gilt auch für die Medienbenachrichtigung und den Sperrbildschirm. Wenn deaktiviert, zeigt die Zeitleiste das gesamte Buch.",
   "LabelAskConfirmation": "Bestätigung anfordern",
   "LabelAuthor": "Autor",
   "LabelAuthorFirstLast": "Autor (Vorname Nachname)",

@@ -85,8 +85,7 @@ class MediaSessionCallback(var playerNotificationService:PlayerNotificationServi
   }
 
   override fun onSeekTo(pos: Long) {
-    val currentTrackStartOffset = playerNotificationService.getCurrentTrackStartOffsetMs()
-    playerNotificationService.seekPlayer(currentTrackStartOffset + pos)
+    playerNotificationService.seekFromMediaSession(pos)
   }
 
   private fun onChangeSpeed() {

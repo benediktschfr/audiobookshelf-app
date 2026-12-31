@@ -568,6 +568,9 @@ class AbsDatabase : Plugin() {
       // Updates playback actions for media notification (handles media control seek locking setting)
       if (mainActivity.isPlayerNotificationServiceInitialized()) {
         mainActivity.foregroundService.setMediaSessionConnectorPlaybackActions()
+        // Applies the chapter progress setting to the current media session
+        mainActivity.foregroundService.refreshMediaSessionIfChapterChanged()
+        mainActivity.foregroundService.updateMediaSessionChapterTicker()
       }
 
       call.resolve(JSObject(jacksonMapper.writeValueAsString(DeviceManager.deviceData)))
